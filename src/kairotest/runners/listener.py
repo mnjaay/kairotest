@@ -9,7 +9,12 @@ import sys
 
 def _out(text: str):
     stream = sys.__stdout__
-    stream.write(text + "\n")
+    try:
+        stream.write(text + "\n")
+    except UnicodeEncodeError:
+        # Console without UTF-8 (e.g. cp1252 on Windows): replace unsupported symbols
+        encoding = stream.encoding or "ascii"
+        stream.write((text + "\n").encode(encoding, "replace").decode(encoding))
     stream.flush()
 
 
@@ -20,5 +25,5 @@ class ConsoleListener:
         _out(f"   ▶  {name} — running...")
 
     def end_test(self, name, attrs):
-        icon = "✓" if attrs.get("status") == "PASS" else "✗"
+        icon = {"PASS": "✓", "SKIP": "-"}.get(attrs.get("status"), "✗")
         _out(f"   {icon}  {name} — {attrs.get('status')}")

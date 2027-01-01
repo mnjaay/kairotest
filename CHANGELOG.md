@@ -5,7 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.1.1] - 2027-01-01
+
+### Fixed
+- Live console output showed `✗` for skipped tests; they now show `-`.
+- The live console listener no longer crashes on consoles without UTF-8 support (e.g. cp1252 on Windows).
+
+### Documentation
+- Installation now explains how to create and activate a virtual environment (PowerShell, cmd, Linux/macOS), with troubleshooting for "kairotest is not recognized" and the PowerShell execution policy.
+- `kairotest init` is documented as meant for an empty directory.
+
+## [0.1.0] - 2027-01-01
 
 ### Added
 - AHP-style weighted scoring with user-defined criteria, absolute priorities and tiebreakers.

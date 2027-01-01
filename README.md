@@ -18,7 +18,13 @@ For every campaign, Kairotest:
 
 ## Install
 
+Install Kairotest in a virtual environment, and **activate it in every new terminal** before using the `kairotest` and `rfbrowser` commands:
+
 ```bash
+python -m venv .venv
+source .venv/bin/activate         # Windows PowerShell: .venv\Scripts\Activate.ps1
+                                  # Windows cmd:        .venv\Scripts\activate.bat
+
 pip install "kairotest[web]"      # web projects (Robot Framework Browser)
 rfbrowser init chromium           # download the Playwright browser
 
@@ -26,6 +32,10 @@ pip install "kairotest[mobile]"   # mobile projects (AppiumLibrary)
 ```
 
 Requires Python 3.10+. The web extra also needs Node.js, as required by Robot Framework Browser.
+
+> **"kairotest is not recognized" / "command not found"?** The virtual environment is not active in this terminal: activate it again (see above). Without activation, you can call the commands through their path (`.venv\Scripts\kairotest list` on Windows, `.venv/bin/kairotest list` elsewhere), or use `python -m kairotest`.
+>
+> **Windows: "running scripts is disabled on this system"** when activating in PowerShell? Allow local scripts once for your account: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 ## Quick start
 
@@ -36,6 +46,8 @@ kairotest list                    # current priority order
 kairotest run --env demo          # run a campaign (the web template works out of the box)
 kairotest history                 # latest campaigns
 ```
+
+`kairotest init` creates a new project and is meant for an empty directory. Running it again in an existing project keeps your files but adds the template's example files.
 
 A project contains:
 

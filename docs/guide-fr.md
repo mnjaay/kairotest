@@ -14,12 +14,27 @@ Kairotest organise vos campagnes de tests Robot Framework selon le risque, et aj
 
 ## Installation
 
-```bash
+Installez Kairotest dans un environnement virtuel, puis **activez-le dans chaque nouveau terminal** avant d'utiliser les commandes `kairotest` et `rfbrowser` :
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1         # Windows PowerShell
+                                   # Windows cmd : .venv\Scripts\activate.bat
+                                   # Linux / macOS : source .venv/bin/activate
+
 pip install "kairotest[web]"       # projets web
 rfbrowser init chromium            # navigateur Playwright (Node.js requis)
 
 pip install "kairotest[mobile]"    # projets mobiles (Appium doit être installé à part)
 ```
+
+Une fois l'environnement activé, l'invite commence par `(.venv)`.
+
+> **« kairotest n'est pas reconnu comme nom d'applet de commande » ?** L'environnement virtuel n'est pas activé dans ce terminal : réactivez-le (voir ci-dessus). Sans activation, vous pouvez appeler les commandes par leur chemin (`.venv\Scripts\kairotest list`) ou utiliser `python -m kairotest`.
+>
+> **« L'exécution de scripts est désactivée sur ce système »** lors de l'activation dans PowerShell ? Autorisez les scripts locaux, une seule fois pour votre compte : `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+>
+> **Ne relancez pas `kairotest init` dans un projet existant** : cette commande sert à créer un nouveau projet dans un dossier vide. Vos fichiers seraient conservés, mais ceux du modèle d'exemple seraient ajoutés.
 
 ## Premier projet
 
