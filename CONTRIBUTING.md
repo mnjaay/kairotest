@@ -25,7 +25,7 @@ kairotest init web /tmp/demo && kairotest -p /tmp/demo run -e demo
 ## Pull requests
 
 - Keep changes focused, and add or update tests for any behaviour change.
-- Run `pytest` before pushing. CI runs it on Linux and Windows, with Python 3.9 to 3.13.
+- Run `pytest` before pushing. CI runs it on Linux and Windows, with Python 3.10 to 3.13.
 - Add an entry under **Unreleased** in `CHANGELOG.md`.
 - User-facing messages and docs are in English. The French guide lives in `docs/guide-fr.md`.
 

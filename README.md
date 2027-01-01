@@ -25,7 +25,7 @@ rfbrowser init chromium           # download the Playwright browser
 pip install "kairotest[mobile]"   # mobile projects (AppiumLibrary)
 ```
 
-Requires Python 3.9+. The web extra also needs Node.js, as required by Robot Framework Browser.
+Requires Python 3.10+. The web extra also needs Node.js, as required by Robot Framework Browser.
 
 ## Quick start
 
