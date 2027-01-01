@@ -1,0 +1,20 @@
+# One case = one Robot test. 'name' must match the test name in the .robot file exactly.
+# Scores are the expert's: they are also the floor of the feedback loop.
+# Changing a score here resets it; removing a case deactivates it (history is kept).
+- name: Login_Valid
+  description: Login with valid credentials
+  feature: login
+  file: tests/login.robot
+  criteria: {business_risk: 5, functional_criticality: 5, usage_frequency: 5, technical_complexity: 2}
+
+- name: Login_Invalid
+  description: Login refused with a wrong password
+  feature: login
+  file: tests/login.robot
+  criteria: {business_risk: 4, functional_criticality: 4, usage_frequency: 3, technical_complexity: 2}
+
+- name: Product_Search
+  description: Search returns matching products
+  feature: search
+  file: tests/search.robot
+  criteria: {business_risk: 2, functional_criticality: 3, usage_frequency: 4, technical_complexity: 2}

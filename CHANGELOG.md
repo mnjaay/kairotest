@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0]
+
+### Added
+- AHP-style weighted scoring with user-defined criteria, absolute priorities and tiebreakers.
+- Feedback loop: the feedback criterion rises after a failure and falls after consecutive passes, never below the expert's initial score.
+- Quality gate based on the critical threshold (exit code 1 when blocking).
+- Robot Framework runner for web (Browser/Playwright), mobile (AppiumLibrary) and generic environments.
+- Per-project SQLite history: test cases, executions, anomalies, campaigns, score changes.
+- Self-contained HTML campaign report.
+- `kairotest` CLI: `init`, `sync`, `list`, `run`, `history`.
+- Web and mobile project templates (the web template runs out of the box against a local demo page).
+- French configuration keys accepted as aliases.

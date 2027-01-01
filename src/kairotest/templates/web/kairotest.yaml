@@ -1,0 +1,56 @@
+# Kairotest configuration — web project (Robot Framework + Browser/Playwright)
+project:
+  name: MyWebApp
+  version: "1.0.0"
+
+# AHP criteria: free names, weights and scales. Weights must sum to 1.0.
+criteria:
+  business_risk:
+    weight: 0.52
+    description: "Financial and regulatory consequences of a failure"
+    scale: [1, 5]
+  functional_criticality:
+    weight: 0.28
+    description: "Impact on the application as a whole"
+    scale: [1, 5]
+  usage_frequency:
+    weight: 0.12
+    description: "How many users rely on it"
+    scale: [1, 5]
+  technical_complexity:
+    weight: 0.08
+    description: "Intrinsic likelihood of failure"
+    scale: [1, 5]
+
+rules:
+  absolute_priority: [login]       # features always run first, in this order
+  critical_threshold: 4.0          # a failing test scoring >= threshold blocks the quality gate
+  tiebreaker: [business_risk, functional_criticality, anomaly_history, last_modified]
+
+feedback:
+  criterion: functional_criticality   # criterion adjusted after each run
+  increment: 0.5                      # increase after a failure
+  max: 5.0
+  decrement: 0.25                     # decrease after 'stability_runs' consecutive passes
+  stability_runs: 3
+  min: 1.0                            # absolute floor (the expert score stays each test's floor)
+
+environments:
+  demo:
+    type: web
+    base_url: "file:demo/index.html"   # local demo page shipped with the template
+    browser: chromium                  # chromium | firefox | webkit
+    headless: true
+  staging:
+    type: web
+    base_url: "${env:STAGING_URL:-https://staging.example.com}"
+    browser: chromium
+    headless: true
+    variables:
+      USERNAME: "${env:TEST_USER:-demo}"
+      PASSWORD: "${env:TEST_PASSWORD:-demo}"
+
+database: .kairotest/history.db
+reports: reports
+runner:
+  args: []          # extra arguments passed to robot

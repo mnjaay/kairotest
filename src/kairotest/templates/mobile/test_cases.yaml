@@ -1,0 +1,6 @@
+# One case = one Robot test. 'name' must match the test name in the .robot file exactly.
+- name: Login_Valid
+  description: Login with valid credentials
+  feature: login
+  file: tests/login.robot
+  criteria: {business_risk: 5, functional_criticality: 5, usage_frequency: 5, technical_complexity: 3}

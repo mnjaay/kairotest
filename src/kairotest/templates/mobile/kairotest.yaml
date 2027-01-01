@@ -1,0 +1,64 @@
+# Kairotest configuration — mobile project (Robot Framework + AppiumLibrary)
+project:
+  name: MyMobileApp
+  version: "1.0.0"
+
+criteria:
+  business_risk:
+    weight: 0.52
+    description: "Financial and regulatory consequences of a failure"
+    scale: [1, 5]
+  functional_criticality:
+    weight: 0.28
+    description: "Impact on the application as a whole"
+    scale: [1, 5]
+  usage_frequency:
+    weight: 0.12
+    description: "How many users rely on it"
+    scale: [1, 5]
+  technical_complexity:
+    weight: 0.08
+    description: "Intrinsic likelihood of failure"
+    scale: [1, 5]
+
+rules:
+  absolute_priority: [login]
+  critical_threshold: 4.0
+  tiebreaker: [business_risk, functional_criticality, anomaly_history, last_modified]
+
+feedback:
+  criterion: functional_criticality
+  increment: 0.5
+  max: 5.0
+  decrement: 0.25
+  stability_runs: 3
+  min: 1.0
+
+# Every capability is passed to Robot in &{CAPABILITIES} and as an
+# UPPER_SNAKE_CASE variable (appPackage -> ${APP_PACKAGE}).
+environments:
+  android:
+    type: mobile
+    appium_url: "http://127.0.0.1:4723"
+    capabilities:
+      platformName: Android
+      appium:automationName: UiAutomator2
+      appium:deviceName: Android
+      appium:appPackage: com.example.app
+      appium:appActivity: com.example.app.MainActivity
+      appium:noReset: false
+    after_campaign:
+      - adb shell am force-stop com.example.app
+  ios:
+    type: mobile
+    appium_url: "http://127.0.0.1:4723"
+    capabilities:
+      platformName: iOS
+      appium:automationName: XCUITest
+      appium:deviceName: iPhone 15
+      appium:app: ./apps/MyApp.app
+
+database: .kairotest/history.db
+reports: reports
+runner:
+  args: []

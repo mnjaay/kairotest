@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kairotest"
+dynamic = ["version"]
+description = "Risk-based, self-adjusting prioritization of Robot Framework test campaigns (web and mobile)"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{name = "Kairotest contributors"}]
+requires-python = ">=3.9"
+keywords = ["robotframework", "testing", "test-prioritization", "ahp", "qa",
+            "risk-based-testing", "playwright", "appium", "quality-gate"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Robot Framework",
+    "Framework :: Robot Framework :: Tool",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "robotframework>=7.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+web = ["robotframework-browser>=18.0"]
+mobile = ["robotframework-appiumlibrary>=2.0"]
+dev = ["pytest>=8.0", "build>=1.0", "twine>=5.0"]
+
+[project.urls]
+Homepage = "https://github.com/mnjaay/kairotest"
+Documentation = "https://github.com/mnjaay/kairotest#readme"
+Issues = "https://github.com/mnjaay/kairotest/issues"
+Changelog = "https://github.com/mnjaay/kairotest/blob/main/CHANGELOG.md"
+
+[project.scripts]
+kairotest = "kairotest.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "kairotest.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+kairotest = ["templates/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
