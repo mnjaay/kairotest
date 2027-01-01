@@ -43,6 +43,8 @@ def test_full_campaign_with_real_robot(project_dir):
     assert result.gate.blocking is False
     assert result.gate.non_critical == [("Search", 3.4)]
     assert result.report_path.exists()
+    assert result.pdf_path is not None and result.pdf_path.exists()
+    assert result.pdf_path.read_bytes().startswith(b"%PDF")
     assert (result.output_dir / "log.html").exists()
     variables = yaml.safe_load((result.output_dir / "variables.yaml").read_text(encoding="utf-8"))
     assert variables["EXPECTED"] == "ok"

@@ -10,7 +10,7 @@ Kairotest organise vos campagnes de tests Robot Framework selon le risque, et aj
 2. **Exécute** les tests dans l'ordre de priorité. Les fonctionnalités en priorité absolue passent d'abord, puis les autres par score décroissant.
 3. **Apprend** des résultats (feedback loop). Un échec fait monter le critère de feedback du test. Plusieurs succès consécutifs le font redescendre, sans jamais passer sous la note initiale de l'expert.
 4. **Évalue la porte qualité.** Elle bloque (code retour 1) uniquement si un test dont le score atteint le seuil critique échoue. Les autres échecs sont consignés sans bloquer.
-5. **Conserve l'historique** dans une base SQLite propre au projet et produit un rapport HTML.
+5. **Conserve l'historique** dans une base SQLite propre au projet et produit un rapport HTML et un rapport PDF imprimable (dans `reports/`).
 
 ## Installation
 

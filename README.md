@@ -14,7 +14,7 @@ For every campaign, Kairotest:
 2. **Runs** the tests in priority order: absolute-priority features first (login, for example), then by descending score.
 3. **Learns** from the results (feedback loop). A failure raises the test's feedback criterion. Several consecutive passes lower it again, but never below the expert's initial score.
 4. **Gates** the build. The quality gate blocks (exit code 1) only when a test whose score reaches the critical threshold fails. Other failures are reported without blocking.
-5. **Records** everything in a per-project SQLite history and writes a self-contained HTML report.
+5. **Records** everything in a per-project SQLite history and writes a self-contained HTML report and a printable PDF report (in `reports/`).
 
 ## Install
 

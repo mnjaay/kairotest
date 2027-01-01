@@ -1,4 +1,4 @@
 """Kairotest: risk-based, self-adjusting prioritization of Robot Framework
 test campaigns (web and mobile)."""
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"

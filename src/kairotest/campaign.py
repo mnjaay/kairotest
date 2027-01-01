@@ -14,6 +14,7 @@ from .config import ProjectConfig
 from .db import Database, TestCase
 from .priority import PriorityEngine
 from .report import write_html_report
+from .report_pdf import write_pdf_report
 from .runners import RobotRunner, TestResult
 from .targets import robot_variables, write_variable_file
 
@@ -47,6 +48,7 @@ class CampaignResult:
     duration_s: int
     report_path: Optional[Path]
     output_dir: Path
+    pdf_path: Optional[Path] = None
 
     @property
     def nb_pass(self):
@@ -141,6 +143,11 @@ def run_campaign(project: ProjectConfig, env_name: str, feature: Optional[str] =
     result = CampaignResult(campaign_id, env.name, outcomes, gate, duration, None, output_dir)
     result.report_path = write_html_report(project, result,
                                            project.reports_dir / f"campaign_{stamp}.html")
+    try:
+        result.pdf_path = write_pdf_report(project, result,
+                                           project.reports_dir / f"campaign_{stamp}.pdf")
+    except Exception as e:   # the campaign results must never be lost because of the PDF
+        print(f"   [warning] PDF report not generated: {e}")
     db.finish_campaign(campaign_id, duration, len(outcomes), result.nb_pass, result.nb_fail,
                        gate.blocking, str(result.report_path))
     print_summary(result)
@@ -179,6 +186,8 @@ def print_summary(result: CampaignResult):
         print(f"   ! non-blocking  {name} (score {score})")
     print("   → FAILED: a critical test failed" if g.blocking
           else "   → PASSED: no critical test failed")
-    _header(f"{result.nb_pass}/{len(result.outcomes)} passed in {result.duration_s}s — "
-            f"report: {result.report_path}")
+    _header(f"{result.nb_pass}/{len(result.outcomes)} passed in {result.duration_s}s")
+    print(f"   HTML report  : {result.report_path}")
+    if result.pdf_path:
+        print(f"   PDF report   : {result.pdf_path}")
     print(f"   Robot outputs: {result.output_dir}")

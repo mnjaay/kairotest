@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
+### Added
+- Every campaign now also writes a PDF report (`reports/campaign_<timestamp>.pdf`) next to the HTML one: summary, quality gate, tests in priority order with errors and score adjustments. `reportlab` is now a dependency.
+- The end-of-campaign summary prints the paths of both reports.
+
 ## [0.1.1] - 2027-01-01
 
 ### Fixed
