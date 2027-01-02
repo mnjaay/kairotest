@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
 ### Security
 - Resolved variables, secrets included, are no longer written to `.kairotest/runs/<timestamp>/variables.yaml`: they are passed to Robot in memory. The files left by previous versions are deleted at the next campaign. If those folders were shared or archived (CI artifacts), rotate the secrets.
 
