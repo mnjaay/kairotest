@@ -17,7 +17,7 @@ WARN = "#b54708"
 MUTED = "#616e7c"
 LINE = "#e4e7eb"
 CARD = "#f7f8fa"
-STATUS_COLORS = {"PASS": OK, "FAIL": KO, "SKIP": WARN}
+STATUS_COLORS = {"PASS": OK, "FAIL": KO, "SKIP": WARN, "ERROR": WARN}
 
 # The standard PDF fonts only cover Latin-1: map the symbols used elsewhere
 _SYMBOLS = {"→": "->", "⚠": "(!)", "✓": "OK", "✗": "X", "—": "-", "–": "-", "…": "...",
@@ -72,7 +72,8 @@ def write_pdf_report(project: "ProjectConfig", result: "CampaignResult", path: P
 
     # Summary cards
     cards = [("Tests", str(total), None), ("Passed", str(result.nb_pass), OK),
-             ("Failed", str(result.nb_fail), KO), ("Pass rate", f"{rate} %", None),
+             ("Failed", str(result.nb_fail), KO), ("Skipped", str(result.nb_skip), WARN),
+             ("Infra errors", str(result.nb_error), WARN), ("Pass rate", f"{rate} %", None),
              ("Duration", f"{result.duration_s} s", None)]
     values = []
     for _, value, color in cards:
@@ -93,10 +94,8 @@ def write_pdf_report(project: "ProjectConfig", result: "CampaignResult", path: P
     gate_color = colors.HexColor(KO if g.blocking else OK)
     gate_style = ParagraphStyle("g", parent=body, fontSize=10, fontName="Helvetica-Bold",
                                 textColor=gate_color)
-    gate_lines = [_p(f"Quality gate (threshold {g.threshold}): "
-                     + ("FAILED - a critical test failed" if g.blocking else "PASSED"), gate_style)]
-    gate_lines += [_p(f"Blocking: {n} (score {s})", body) for n, s in g.critical]
-    gate_lines += [_p(f"Non-blocking: {n} (score {s})", body) for n, s in g.non_critical]
+    gate_lines = [_p(f"Quality gate (threshold {g.threshold}): {g.verdict}", gate_style)]
+    gate_lines += [_p(line, body) for line in g.details]
     gate = Table([[line] for line in gate_lines], colWidths=[width])
     gate.setStyle(TableStyle([
         ("BOX", (0, 0), (-1, -1), 0.8, gate_color),

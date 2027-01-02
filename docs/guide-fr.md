@@ -8,8 +8,8 @@ Kairotest organise vos campagnes de tests Robot Framework selon le risque, et aj
 
 1. **Calcule un score** pour chaque cas de test : c'est une somme pondérée (méthode AHP) des critères que vous définissez, par exemple le risque métier, la criticité ou la fréquence d'utilisation.
 2. **Exécute** les tests dans l'ordre de priorité. Les fonctionnalités en priorité absolue passent d'abord, puis les autres par score décroissant.
-3. **Apprend** des résultats (feedback loop). Un échec fait monter le critère de feedback du test. Plusieurs succès consécutifs le font redescendre, sans jamais passer sous la note initiale de l'expert.
-4. **Évalue la porte qualité.** Elle bloque (code retour 1) uniquement si un test dont le score atteint le seuil critique échoue. Les autres échecs sont consignés sans bloquer.
+3. **Apprend** des résultats (feedback loop). Un échec fait monter le critère de feedback du test. Plusieurs succès consécutifs le font redescendre, sans jamais passer sous la note initiale de l'expert. Chaque environnement apprend séparément : un échec en dev ne change pas l'ordre en staging. Les tests ignorés et les erreurs d'infrastructure n'ont aucun effet sur les scores.
+4. **Évalue la porte qualité.** Elle bloque (code retour 1) sauf si tous les tests sélectionnés dont le score atteint le seuil critique réussissent : un test critique ignoré (`SKIP`) ou touché par une erreur d'infrastructure (`ERROR`) bloque aussi. Elle bloque également si une erreur d'infrastructure empêche de vérifier le moindre test. Les autres échecs sont consignés sans bloquer.
 5. **Conserve l'historique** dans une base SQLite propre au projet et produit un rapport HTML et un rapport PDF imprimable (dans `reports/`).
 
 ## Installation
@@ -101,8 +101,11 @@ Et pour les cas de test :
 
 ## Bon à savoir
 
-- **Secrets** : `${env:NOM}` ou `${env:NOM:-valeur par défaut}` lit une variable d'environnement. Aucun mot de passe n'a besoin d'être écrit dans les fichiers.
-- **Modifier une note** dans `test_cases.yaml` réinitialise la valeur du critère et son plancher. Une note inchangée garde la valeur apprise par le feedback.
+- **Secrets** : `${env:NOM}` ou `${env:NOM:-valeur par défaut}` lit une variable d'environnement. Aucun mot de passe n'a besoin d'être écrit dans vos fichiers de configuration. Kairotest transmet les valeurs à Robot en mémoire, sans les écrire sur le disque. Les logs et rapports de Robot peuvent toutefois montrer un secret journalisé par un mot-clé ou présent dans un message d'erreur : utilisez les mots-clés prévus pour les secrets (`Fill Secret` avec Browser, par exemple).
+- **Variable manquante** : sans valeur par défaut, elle ne bloque que l'environnement qui l'utilise.
+- **Échec ou erreur d'infrastructure** : `FAIL` signifie que le test a échoué. `ERROR` signifie qu'il n'y a pas de verdict : Robot a planté, Appium ou le processus Playwright est arrêté, le test n'a pas démarré ou est introuvable. Les pannes d'Appium et de Playwright sont reconnues d'après le message d'erreur du test. Une application injoignable reste un `FAIL`.
+- **Ordre par environnement** : `kairotest list --env NOM` affiche les scores appris dans cet environnement.
+- **Modifier une note** dans `test_cases.yaml` réinitialise la valeur du critère et son plancher, dans tous les environnements. Une note inchangée garde la valeur apprise par le feedback.
 - **Retirer un cas** du YAML le désactive, et son historique est conservé.
 - **Une base par projet** : elle se trouve dans `.kairotest/history.db`. La variable `KAIROTEST_DB` permet de la placer ailleurs, par exemple sur un runner de CI pour qu'elle persiste entre les pipelines.
 - **En CI** : le code retour vaut 1 si la porte qualité bloque, 0 sinon, et 2 en cas d'erreur de configuration. Le fichier `xunit.xml` de chaque campagne peut alimenter les rapports de tests de GitHub ou de GitLab.

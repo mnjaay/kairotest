@@ -72,8 +72,12 @@ def _norm(d: Optional[dict], section: str) -> dict:
     return out
 
 
-def _interpolate(value: Any) -> Any:
-    """Recursively replace ${env:NAME} with the environment variable."""
+def _interpolate(value: Any, missing: Optional[List[str]] = None) -> Any:
+    """Recursively replace ${env:NAME} with the environment variable.
+
+    An undefined variable without a default raises a ConfigError, unless a
+    ``missing`` list is given: its name is then collected there and the
+    reference is left as is."""
     if isinstance(value, str):
         def repl(m):
             name, default = m.group(1), m.group(2)
@@ -81,12 +85,16 @@ def _interpolate(value: Any) -> Any:
                 return os.environ[name]
             if default is not None:
                 return default
-            raise ConfigError(f"Missing environment variable: {name}")
+            if missing is None:
+                raise ConfigError(f"Missing environment variable: {name}")
+            if name not in missing:
+                missing.append(name)
+            return m.group(0)
         return _ENV_REF.sub(repl, value)
     if isinstance(value, dict):
-        return {k: _interpolate(v) for k, v in value.items()}
+        return {k: _interpolate(v, missing) for k, v in value.items()}
     if isinstance(value, list):
-        return [_interpolate(v) for v in value]
+        return [_interpolate(v, missing) for v in value]
     return value
 
 
@@ -123,6 +131,8 @@ class Environment:
     # shell commands run before / after the campaign
     before: List[str] = field(default_factory=list)
     after: List[str] = field(default_factory=list)
+    # undefined ${env:NAME} references: only an error if this environment is used
+    missing_vars: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -154,7 +164,11 @@ class ProjectConfig:
         if name not in self.environments:
             available = ", ".join(self.environments) or "none"
             raise ConfigError(f"Unknown environment '{name}' (available: {available})")
-        return self.environments[name]
+        env = self.environments[name]
+        if env.missing_vars:
+            raise ConfigError(f"Missing environment variable for environment '{name}': "
+                              + ", ".join(env.missing_vars))
+        return env
 
 
 def _require(d: dict, key: str, where: str):
@@ -183,7 +197,8 @@ def _parse_criteria(raw: dict) -> Dict[str, Criterion]:
 
 
 def _parse_environment(name: str, raw: dict) -> Environment:
-    raw = _norm(raw, "environment")
+    missing: List[str] = []
+    raw = _norm(_interpolate(raw, missing), "environment")
     env_type = raw.get("type", "generic")
     if env_type not in ENV_TYPES:
         raise ConfigError(
@@ -194,6 +209,7 @@ def _parse_environment(name: str, raw: dict) -> Environment:
         variables=dict(raw.get("variables") or {}),
         before=list(raw.get("before_campaign") or []),
         after=list(raw.get("after_campaign") or []),
+        missing_vars=missing,
     )
     if env_type == "mobile":
         env.appium_url = raw.get("appium_url", env.appium_url)
@@ -249,7 +265,11 @@ def load_project(root: Optional[os.PathLike] = None) -> ProjectConfig:
     cfg_path = root / CONFIG_FILE
     if not cfg_path.exists():
         raise ConfigError(f"{CONFIG_FILE} not found in {root} (run 'kairotest init')")
-    raw = _norm(_interpolate(_read_yaml(cfg_path) or {}), "root")
+    raw = _norm(_read_yaml(cfg_path) or {}, "root")
+    # Each environment resolves its own variables: a secret missing for staging
+    # must not prevent from using another environment.
+    raw_envs = raw.pop("environments", None)
+    raw = _interpolate(raw)
 
     project = _norm(raw.get("project"), "project")
     criteria = _parse_criteria(raw.get("criteria"))
@@ -271,7 +291,7 @@ def load_project(root: Optional[os.PathLike] = None) -> ProjectConfig:
         raise ConfigError("feedback.stability_runs must be >= 1")
 
     envs = {n: _parse_environment(n, e)
-            for n, e in _norm(raw.get("environments"), "environments").items()}
+            for n, e in _norm(raw_envs, "environments").items()}
     tiebreaker = [_TIEBREAK_ALIASES.get(t, t) for t in (rules.get("tiebreaker") or [])]
 
     db_path = os.environ.get(DB_ENV_VAR) or raw.get("database", ".kairotest/history.db")

@@ -65,10 +65,20 @@ def cmd_list(args) -> int:
     project = load_project(args.project)
     db, engine = open_project_db(project)
     sync(project, db, engine)
-    cases = engine.prioritize(db.active_cases(args.feature))
+    env = args.env
+    if env is None and len(project.environments) == 1:
+        env = next(iter(project.environments))
+    if env is not None and env not in project.environments:
+        project.environment(env)   # raises: unknown environment
+    cases = engine.prioritize(db.active_cases(args.feature, env))
     print_order(cases, project.critical_threshold)
-    print(f"\n   Features     : {', '.join(db.features())}")
+    print(f"\n   Scores       : " + (f"learned in '{env}'" if env else
+          "expert scores (use --env NAME for the scores learned in an environment)"))
+    print(f"   Features     : {', '.join(db.features())}")
     print(f"   Environments : {', '.join(f'{n} ({e.type})' for n, e in project.environments.items())}")
+    for name, e in project.environments.items():
+        if e.missing_vars:
+            print(f"   [warning] '{name}' cannot run, missing variable(s): {', '.join(e.missing_vars)}")
     return 0
 
 
@@ -90,10 +100,12 @@ def cmd_history(args) -> int:
     rows = db.campaigns(args.limit)
     if not rows:
         print("No campaign recorded yet.")
-    for cid, env, started, dur, n, ok, _ko, blocking, _report in rows:
+    for cid, env, started, dur, n, ok, ko, blocking, _report in rows:
         gate = {None: "unknown", 0: "passed", 1: "blocking"}[blocking]
+        unverified = (n or 0) - (ok or 0) - (ko or 0)
+        note = f"  ({unverified} not verified)" if unverified else ""
         duration = f"{dur}s" if dur is not None else "-"
-        print(f"   #{cid:<4} {started}  {env:<10} {ok}/{n} passed  {duration:>5}  gate {gate}")
+        print(f"   #{cid:<4} {started}  {env:<10} {ok}/{n} passed  {duration:>5}  gate {gate}{note}")
     return 0
 
 
@@ -115,6 +127,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_sync)
 
     s = sub.add_parser("list", help="show the current priority order")
+    s.add_argument("-e", "--env", help="use the scores learned in this environment")
     s.add_argument("-f", "--feature", "-m", "--module", dest="feature", help="only this feature")
     s.set_defaults(func=cmd_list)
 

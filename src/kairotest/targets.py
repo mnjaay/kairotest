@@ -1,7 +1,7 @@
 """Turn an environment (web, mobile, generic) into Robot variables.
 
-Variables are written to a YAML variable file passed to Robot
-(--variablefile), so types are preserved (booleans, dictionaries).
+They are passed to Robot in memory (see runners/variables.py), never written to
+disk since they may contain secrets. Types are preserved (booleans, dictionaries).
 
 Variables given to every test:
   KAIROTEST_ENV, KAIROTEST_ENV_TYPE, KAIROTEST_PROJECT
@@ -17,10 +17,7 @@ override anything.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import Any, Dict
-
-import yaml
 
 from .config import Environment, ProjectConfig
 
@@ -55,10 +52,3 @@ def robot_variables(project: ProjectConfig, env: Environment) -> Dict[str, Any]:
             variables[capability_to_var(key)] = "" if value is None else value
     variables.update(env.variables)
     return variables
-
-
-def write_variable_file(variables: Dict[str, Any], path: Path) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        yaml.safe_dump(variables, f, allow_unicode=True, sort_keys=False)
-    return path

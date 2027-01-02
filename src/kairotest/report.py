@@ -25,7 +25,7 @@ h1{font-size:1.5rem;margin:0 0 4px} h2{font-size:1.1rem;margin:32px 0 12px}
 .table{overflow-x:auto} table{border-collapse:collapse;width:100%;font-size:.92rem}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--muted);font-weight:600}
-.PASS{color:var(--ok);font-weight:600} .FAIL{color:var(--ko);font-weight:600} .SKIP{color:var(--warn);font-weight:600}
+.PASS{color:var(--ok);font-weight:600} .FAIL{color:var(--ko);font-weight:600} .SKIP,.ERROR{color:var(--warn);font-weight:600}
 .err{color:var(--ko);font-size:.85rem;white-space:pre-wrap;word-break:break-word}
 """
 
@@ -49,9 +49,7 @@ def write_html_report(project: "ProjectConfig", result: "CampaignResult", path: 
             f"<td class='{o.status}'>{o.status}</td><td>{o.duration_ms / 1000:.1f} s</td>"
             f"<td>{score}</td><td>{escape(a['reason'])}</td></tr>")
 
-    gate_items = "".join(
-        f"<li>Blocking: {escape(n)} (score {s})</li>" for n, s in g.critical) + "".join(
-        f"<li>Non-blocking: {escape(n)} (score {s})</li>" for n, s in g.non_critical)
+    gate_items = "".join(f"<li>{escape(line)}</li>" for line in g.details)
     weights = ", ".join(f"{escape(c.name)} {c.weight:g}" for c in project.criteria.values())
 
     html = f"""<!DOCTYPE html>
@@ -66,11 +64,13 @@ def write_html_report(project: "ProjectConfig", result: "CampaignResult", path: 
   <div class="card"><span class="muted">Tests</span><b>{total}</b></div>
   <div class="card"><span class="muted">Passed</span><b class="PASS">{result.nb_pass}</b></div>
   <div class="card"><span class="muted">Failed</span><b class="FAIL">{result.nb_fail}</b></div>
+  <div class="card"><span class="muted">Skipped</span><b class="SKIP">{result.nb_skip}</b></div>
+  <div class="card"><span class="muted">Infra errors</span><b class="ERROR">{result.nb_error}</b></div>
   <div class="card"><span class="muted">Pass rate</span><b>{rate} %</b></div>
   <div class="card"><span class="muted">Duration</span><b>{result.duration_s} s</b></div>
 </div>
 <div class="gate {'ko' if g.blocking else 'ok'}">Quality gate (threshold {g.threshold}):
-{'FAILED — a critical test failed' if g.blocking else 'PASSED'}
+{escape(g.verdict)}
 {f'<ul>{gate_items}</ul>' if gate_items else ''}</div>
 <h2>Tests in priority order</h2>
 <div class="table"><table>
