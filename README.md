@@ -12,8 +12,8 @@ For every campaign, Kairotest:
 
 1. **Scores** each test case with a weighted sum (AHP-style) of criteria you define: business risk, criticality, usage frequency, or anything else.
 2. **Runs** the tests in priority order: absolute-priority features first (login, for example), then by descending score.
-3. **Learns** from the results (feedback loop). A failure raises the test's feedback criterion. Several consecutive passes lower it again, but never below the expert's initial score.
-4. **Gates** the build. The quality gate blocks (exit code 1) only when a test whose score reaches the critical threshold fails. Other failures are reported without blocking.
+3. **Learns** from the results (feedback loop). A failure raises the test's feedback criterion. Several consecutive passes lower it again, but never below the expert's initial score. Each environment learns separately: a failure in dev does not change the order in staging. Skipped tests and infrastructure errors teach nothing.
+4. **Gates** the build. The quality gate blocks (exit code 1) unless every selected test whose score reaches the critical threshold passes: a critical test that is skipped or hit by an infrastructure error also blocks. It blocks too when an infrastructure error leaves no test verified. Other failures are reported without blocking.
 5. **Records** everything in a per-project SQLite history and writes a self-contained HTML report and a printable PDF report (in `reports/`).
 
 ## Install
@@ -101,9 +101,10 @@ environments:
   criteria: {business_risk: 5, functional_criticality: 5, usage_frequency: 5, technical_complexity: 2}
 ```
 
-- `${env:NAME}` and `${env:NAME:-default}` read environment variables, so secrets never live in files.
+- `${env:NAME}` and `${env:NAME:-default}` read environment variables, so secrets never live in your configuration files. Kairotest passes the resolved values to Robot in memory and does not write them to disk. Robot's own logs and reports can still show a secret that a keyword logs or that appears in an error message: use the secret support of your library (`Fill Secret` in Browser, for example).
+- A missing variable without a default only blocks the environment that uses it.
 - French keys (`criteres`, `poids`, `environnements`...) are accepted as aliases.
-- Changing a score in `test_cases.yaml` resets that criterion and its floor. An unchanged score keeps the value learned by the feedback loop. Removing a case deactivates it and keeps its history.
+- Changing a score in `test_cases.yaml` resets that criterion and its floor in every environment. An unchanged score keeps the value learned by the feedback loop. Removing a case deactivates it and keeps its history.
 
 ## Variables passed to Robot
 
@@ -116,13 +117,24 @@ environments:
 
 Mobile tests open the app with `Open Application    ${REMOTE_URL}    &{CAPABILITIES}`.
 
+## Test results
+
+| Status | Meaning | Feedback loop | Gate, if the test is critical |
+|---|---|---|---|
+| `PASS` | the test passed | may lower the score | passes |
+| `FAIL` | the test failed | raises the score | blocks |
+| `SKIP` | the test was skipped | none | blocks |
+| `ERROR` | no verdict: Robot crashed, Appium or the Playwright process is down, the test never started or was not found | none | blocks |
+
+Appium and Playwright breakdowns are recognized from the error message of the test. An unreachable application is a `FAIL`, not an `ERROR`.
+
 ## Commands
 
 | Command | Effect |
 |---|---|
 | `kairotest init web\|mobile [dir]` | create a project from a template |
 | `kairotest sync` | align the database with `test_cases.yaml` |
-| `kairotest list [-f feature]` | show the priority order |
+| `kairotest list [-e ENV] [-f feature]` | show the priority order, with the scores learned in `ENV` (expert scores by default when there are several environments) |
 | `kairotest run -e ENV [-f feature] [--dry-run] [--no-gate]` | run a campaign |
 | `kairotest history [-n 20]` | list the latest campaigns |
 

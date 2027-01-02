@@ -5,6 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Security
+- Resolved variables, secrets included, are no longer written to `.kairotest/runs/<timestamp>/variables.yaml`: they are passed to Robot in memory. The files left by previous versions are deleted at the next campaign. If those folders were shared or archived (CI artifacts), rotate the secrets.
+
+### Changed
+- New `ERROR` status for tests without a verdict: Robot crash, Appium or Playwright process down, test never started or not found in the results. It no longer counts as a failure and does not change the scores.
+- The quality gate now also blocks when a critical test is skipped or in error, and when an infrastructure error leaves no test verified.
+- The feedback loop, the pass streak and the anomaly history are now specific to each environment. Existing databases are migrated automatically: a learned value is kept in the environments where the test has already failed, the others start again from the expert score.
+- `kairotest list` accepts `--env`. Without it, a project with several environments shows the expert scores.
+- Custom runners receive the variables as a dictionary instead of a file path, and raise `RunnerError` when they break down.
+
+### Fixed
+- A missing `${env:NAME}` variable only blocks the environment that uses it.
+- A truncated `output.xml` no longer aborts the campaign.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

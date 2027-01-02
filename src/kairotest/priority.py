@@ -51,14 +51,15 @@ class PriorityEngine:
 
     # ---------- feedback loop ----------
 
-    def adjust(self, case: TestCase, failed: bool) -> dict:
+    def adjust(self, case: TestCase, failed: bool, environment: str) -> dict:
         """Failure: the feedback criterion goes up (capped at max).
         Success: it goes down every N consecutive passes, never below the
-        expert's initial score nor the global minimum."""
+        expert's initial score nor the global minimum.
+        Only the given environment is affected."""
         fb = self.config.feedback
         crit = fb.criterion
-        value, initial = self.db.criterion(case.id, crit)
-        values = self.db.criteria_of(case.id)
+        value, initial = self.db.criterion(case.id, crit, environment)
+        values = self.db.criteria_of(case.id, environment)
         score_before = self.score(values)
         new_value = value
 
@@ -67,7 +68,7 @@ class PriorityEngine:
             reason_changed = f"failure → {crit} +{fb.increment}"
             reason_unchanged = f"failure, {crit} already at its maximum ({fb.max})"
         else:
-            streak = self.db.consecutive_passes(case.id) + 1   # + the current run
+            streak = self.db.consecutive_passes(case.id, environment) + 1   # + the current run
             floor = max(fb.min, initial if initial is not None else fb.min)
             reason_changed = f"{streak} consecutive passes → {crit} -{fb.decrement}"
             if streak % fb.stability_runs == 0:
@@ -89,7 +90,8 @@ class PriorityEngine:
         score_after = self.score(values)
         self.db.set_criterion(case.id, crit, new_value, score_before, score_after,
                               "Feedback loop: " + ("failure detected" if failed
-                                                   else "stability confirmed"))
+                                                   else "stability confirmed"),
+                              environment)
         return {"type": "up" if new_value > value else "down", "reason": reason_changed,
                 "criterion": crit, "value_before": value, "value_after": new_value,
                 "score_before": score_before, "score_after": score_after}

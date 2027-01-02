@@ -6,6 +6,10 @@ project can declare as many criteria as it wants.
 The priority score is never stored as a source of truth: it is recomputed from
 the criterion values and the current weights, so changing weights can never
 leave stale scores behind.
+
+Expert scores (criterion_value) are shared by all environments. What the
+feedback loop learns (learned_value) belongs to one environment: a failure in
+dev says nothing about staging.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
+SCHEMA_VERSION = 1
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS test_case (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -30,9 +35,16 @@ CREATE TABLE IF NOT EXISTS test_case (
 CREATE TABLE IF NOT EXISTS criterion_value (
     test_id       INTEGER NOT NULL REFERENCES test_case(id),
     criterion     TEXT NOT NULL,
-    value         REAL NOT NULL,
+    value         REAL NOT NULL,   -- before schema 1: learned value; now = initial_value
     initial_value REAL NOT NULL,   -- expert score: floor of the feedback loop
     PRIMARY KEY (test_id, criterion)
+);
+CREATE TABLE IF NOT EXISTS learned_value (
+    test_id     INTEGER NOT NULL REFERENCES test_case(id),
+    environment TEXT NOT NULL,
+    criterion   TEXT NOT NULL,
+    value       REAL NOT NULL,     -- value adjusted by the feedback loop
+    PRIMARY KEY (test_id, environment, criterion)
 );
 CREATE TABLE IF NOT EXISTS campaign (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -73,10 +85,17 @@ CREATE TABLE IF NOT EXISTS score_history (
     old_score  REAL,
     new_score  REAL,
     reason     TEXT,
-    changed_at TEXT DEFAULT CURRENT_TIMESTAMP
+    changed_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    environment TEXT               -- NULL: change of the expert scores
 );
 CREATE INDEX IF NOT EXISTS idx_execution_test ON execution(test_id, id);
 """
+
+# (criterion, current value, expert score); first parameter: the environment
+VALUES_SQL = (
+    "SELECT c.criterion, COALESCE(l.value, c.initial_value), c.initial_value "
+    "FROM criterion_value c LEFT JOIN learned_value l "
+    "ON l.test_id = c.test_id AND l.criterion = c.criterion AND l.environment = ? ")
 
 
 @dataclass
@@ -100,6 +119,30 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._conn() as c:
             c.executescript(SCHEMA)
+            self._migrate(c)
+
+    @staticmethod
+    def _migrate(conn: sqlite3.Connection):
+        """Schema 0 -> 1: learned values become specific to an environment.
+
+        The old value mixed all environments. It is given to those where the
+        test has already failed (the only ones that can have raised it); the
+        others start again from the expert score."""
+        if conn.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
+            return
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
+            return   # migrated by another process in the meantime
+        columns = [r[1] for r in conn.execute("PRAGMA table_info(score_history)")]
+        if "environment" not in columns:
+            conn.execute("ALTER TABLE score_history ADD COLUMN environment TEXT")
+        conn.execute(
+            "INSERT OR IGNORE INTO learned_value (test_id, environment, criterion, value) "
+            "SELECT DISTINCT v.test_id, e.environment, v.criterion, v.value "
+            "FROM criterion_value v JOIN execution e ON e.test_id = v.test_id "
+            "WHERE v.value != v.initial_value AND e.result = 'FAIL'")
+        conn.execute("UPDATE criterion_value SET value = initial_value")
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
@@ -117,8 +160,9 @@ class Database:
         """Align the database with test_cases.yaml.
 
         - new case: created with its scores (value = initial expert score);
-        - expert score changed in the YAML: value AND floor are reset;
-        - unchanged expert score: the value adjusted by the feedback loop is kept;
+        - expert score changed in the YAML: the floor is reset and the values
+          learned for this criterion are forgotten, in every environment;
+        - unchanged expert score: the values adjusted by the feedback loop are kept;
         - case removed from the YAML: deactivated (its history is kept).
         score_fn(dict criterion->value) computes the score for the history log.
         """
@@ -165,12 +209,15 @@ class Database:
                         conn.execute(
                             "UPDATE criterion_value SET value = ?, initial_value = ? "
                             "WHERE test_id = ? AND criterion = ?", (score, score, tid, crit))
+                        conn.execute("DELETE FROM learned_value WHERE test_id = ? AND criterion = ?",
+                                     (tid, crit))
                         after[crit] = score
                     else:
-                        after[crit] = current[crit][0]   # value adjusted by the feedback loop
+                        after[crit] = score
                 for crit in set(current) - set(case.criteria):   # criteria removed from config
-                    conn.execute("DELETE FROM criterion_value WHERE test_id = ? AND criterion = ?",
-                                 (tid, crit))
+                    for table in ("criterion_value", "learned_value"):
+                        conn.execute(f"DELETE FROM {table} WHERE test_id = ? AND criterion = ?",
+                                     (tid, crit))
                 if after != before:
                     conn.execute(
                         "UPDATE test_case SET updated_at = CURRENT_TIMESTAMP WHERE id = ?", (tid,))
@@ -189,7 +236,10 @@ class Database:
                 report["deactivated"].append(name)
         return report
 
-    def active_cases(self, feature: Optional[str] = None) -> List[TestCase]:
+    def active_cases(self, feature: Optional[str] = None,
+                     environment: Optional[str] = None) -> List[TestCase]:
+        """Active cases with the values and anomalies of one environment.
+        Without environment: expert scores, and anomalies of all environments."""
         sql = ("SELECT id, name, feature, file, description, updated_at "
                "FROM test_case WHERE active = 1")
         params: tuple = ()
@@ -203,14 +253,13 @@ class Database:
                      for r in conn.execute(sql, params)]
             for case in cases:
                 for crit, val, init in conn.execute(
-                    "SELECT criterion, value, initial_value FROM criterion_value WHERE test_id = ?",
-                    (case.id,),
-                ):
+                    VALUES_SQL + "WHERE c.test_id = ?", (environment, case.id)):
                     case.criteria[crit] = val
                     case.initial[crit] = init
                 case.anomalies = conn.execute(
                     "SELECT COUNT(*) FROM anomaly a JOIN execution e ON a.execution_id = e.id "
-                    "WHERE e.test_id = ?", (case.id,)).fetchone()[0]
+                    "WHERE e.test_id = ? AND (? IS NULL OR e.environment = ?)",
+                    (case.id, environment, environment)).fetchone()[0]
         return cases
 
     def features(self) -> List[str]:
@@ -218,39 +267,41 @@ class Database:
             return [r[0] for r in conn.execute(
                 "SELECT DISTINCT feature FROM test_case WHERE active = 1 ORDER BY feature")]
 
-    def criterion(self, test_id: int, criterion: str) -> Tuple[Optional[float], Optional[float]]:
-        """(current value, initial value) of one criterion of a test."""
+    def criterion(self, test_id: int, criterion: str,
+                  environment: str) -> Tuple[Optional[float], Optional[float]]:
+        """(current value in this environment, initial value) of one criterion of a test."""
         with self._conn() as conn:
             row = conn.execute(
-                "SELECT value, initial_value FROM criterion_value WHERE test_id = ? AND criterion = ?",
-                (test_id, criterion)).fetchone()
-        return (row[0], row[1]) if row else (None, None)
+                VALUES_SQL + "WHERE c.test_id = ? AND c.criterion = ?",
+                (environment, test_id, criterion)).fetchone()
+        return (row[1], row[2]) if row else (None, None)
 
-    def criteria_of(self, test_id: int) -> Dict[str, float]:
+    def criteria_of(self, test_id: int, environment: str) -> Dict[str, float]:
         with self._conn() as conn:
             return {r[0]: r[1] for r in conn.execute(
-                "SELECT criterion, value FROM criterion_value WHERE test_id = ?", (test_id,))}
+                VALUES_SQL + "WHERE c.test_id = ?", (environment, test_id))}
 
     def set_criterion(self, test_id: int, criterion: str, value: float,
-                      old_score: float, new_score: float, reason: str):
-        old, _ = self.criterion(test_id, criterion)
+                      old_score: float, new_score: float, reason: str, environment: str):
+        old, _ = self.criterion(test_id, criterion, environment)
         with self._conn() as conn:
             conn.execute(
-                "UPDATE criterion_value SET value = ? WHERE test_id = ? AND criterion = ?",
-                (value, test_id, criterion))
+                "INSERT OR REPLACE INTO learned_value (test_id, environment, criterion, value) "
+                "VALUES (?, ?, ?, ?)", (test_id, environment, criterion, value))
             conn.execute(
                 "INSERT INTO score_history (test_id, criterion, old_value, new_value, "
-                "old_score, new_score, reason) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (test_id, criterion, old, value, old_score, new_score, reason))
+                "old_score, new_score, reason, environment) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (test_id, criterion, old, value, old_score, new_score, reason, environment))
 
-    def consecutive_passes(self, test_id: int) -> int:
-        """Most recent consecutive PASS results (excluding the current run).
-        Skipped tests (SKIP) neither break nor extend the streak."""
+    def consecutive_passes(self, test_id: int, environment: str) -> int:
+        """Most recent consecutive PASS results in this environment (excluding
+        the current run). Tests without a verdict (SKIP, ERROR) neither break
+        nor extend the streak."""
         count = 0
         with self._conn() as conn:
             for (result,) in conn.execute(
-                "SELECT result FROM execution WHERE test_id = ? AND result != 'SKIP' "
-                "ORDER BY id DESC", (test_id,)
+                "SELECT result FROM execution WHERE test_id = ? AND environment = ? "
+                "AND result NOT IN ('SKIP', 'ERROR') ORDER BY id DESC", (test_id, environment)
             ):
                 if result != "PASS":
                     break

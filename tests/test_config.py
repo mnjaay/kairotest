@@ -87,6 +87,15 @@ def test_env_interpolation(tmp_path, monkeypatch):
 def test_env_interpolation_missing(tmp_path, monkeypatch):
     monkeypatch.delenv("ABSENT", raising=False)
     cfg = CONFIG.replace("EXPECTED: ok", 'EXPECTED: "${env:ABSENT}"')
+    project = load_project(write_project(tmp_path, config=cfg))
+    assert project.environment("site").browser == "firefox"   # others stay usable
+    with pytest.raises(ConfigError, match="'local': ABSENT"):
+        project.environment("local")
+
+
+def test_missing_variable_outside_environments_is_an_error(tmp_path, monkeypatch):
+    monkeypatch.delenv("ABSENT", raising=False)
+    cfg = CONFIG.replace("name: Demo", 'name: "${env:ABSENT}"')
     with pytest.raises(ConfigError, match="ABSENT"):
         load_project(write_project(tmp_path, config=cfg))
 
